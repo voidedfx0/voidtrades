@@ -1,0 +1,95 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, Bell, Bot, BrainCircuit, CandlestickChart,
+  ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, Cpu, Gauge, LayoutDashboard,
+  Menu, MessageSquareText, MoreHorizontal, Play, Plus, Radio, Search, Send, Settings2,
+  ShieldCheck, SlidersHorizontal, Sparkles, Target, Wallet, X, Zap
+} from "lucide-react";
+
+type Section = "Overview" | "AI Manager" | "Markets" | "Strategies" | "Portfolio" | "Trade Journal" | "Risk Centre";
+
+const nav = [
+  { label: "Overview" as Section, icon: LayoutDashboard },
+  { label: "AI Manager" as Section, icon: BrainCircuit, tag: "CORE" },
+  { label: "Markets" as Section, icon: CandlestickChart },
+  { label: "Strategies" as Section, icon: Target },
+  { label: "Portfolio" as Section, icon: Wallet },
+  { label: "Trade Journal" as Section, icon: Activity },
+  { label: "Risk Centre" as Section, icon: ShieldCheck },
+];
+
+const chart = [34,38,35,43,40,48,45,51,48,56,52,59,55,63,60,67,64,72,69,75,70,79,74,83,80,87,82,91,86,94,90,98,94,103,99,108,102,112,108,117,113,121,116,126,120,130,126,136,131,141,136,146,142,151,146,156,151,161,157,166,161,171,166,176,170,181,175,185,180,190,184,195,190,200];
+const positions = [
+  { pair: "EURUSD", name: "Euro / US Dollar", side: "BUY", size: "0.20 lot", entry: "1.08420", current: "1.08614", pnl: "+$38.80", positive: true },
+  { pair: "XAUUSD", name: "Gold / US Dollar", side: "SELL", size: "0.05 lot", entry: "2,648.20", current: "2,641.70", pnl: "+$32.50", positive: true },
+  { pair: "GBPJPY", name: "British Pound / Yen", side: "BUY", size: "0.10 lot", entry: "191.420", current: "191.185", pnl: "−$15.40", positive: false },
+];
+
+function Sparkline({ values, positive = true }: { values: number[]; positive?: boolean }) {
+  const min = Math.min(...values), max = Math.max(...values);
+  const points = values.map((v, i) => `${(i / (values.length - 1)) * 300},${68 - ((v - min) / (max - min || 1)) * 58}`).join(" ");
+  return <svg viewBox="0 0 300 72" preserveAspectRatio="none" className="sparkline" aria-hidden="true"><defs><linearGradient id="chartFade" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={positive ? "#b6f36b" : "#f28a8a"} stopOpacity=".2"/><stop offset="100%" stopColor={positive ? "#b6f36b" : "#f28a8a"} stopOpacity="0"/></linearGradient></defs><polygon points={`0,72 ${points} 300,72`} fill="url(#chartFade)"/><polyline points={points} fill="none" stroke={positive ? "#b6f36b" : "#f28a8a"} strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>;
+}
+
+function SectionPlaceholder({ section }: { section: Section }) {
+  const copy: Record<Section, string> = {
+    Overview: "", "AI Manager": "Give your trading manager instructions, review its analysis and control its operating mode.",
+    Markets: "Monitor instruments, market structure and qualified opportunities from one workspace.",
+    Strategies: "Teach the AI your rules, review what it has learned and validate strategies before deployment.",
+    Portfolio: "Understand account equity, exposure, allocation and open positions.",
+    "Trade Journal": "Review every decision, execution, adjustment and outcome with a complete audit trail.",
+    "Risk Centre": "Set hard limits that remain in force in both approval and autonomous modes.",
+  };
+  return <div className="section-empty"><div className="empty-icon"><BrainCircuit size={24}/></div><span className="eyebrow">WORKSPACE MODULE</span><h2>{section}</h2><p>{copy[section]}</p><div className="coming-card"><span className="pulse-dot"/><div><b>{section} workspace</b><small>This module is scaffolded for the next build milestone. No live broker data or trading actions are connected yet.</small></div></div></div>;
+}
+
+export default function Home() {
+  const [section, setSection] = useState<Section>("Overview");
+  const [mode, setMode] = useState<"Approval" | "Autonomous">("Approval");
+  const [command, setCommand] = useState("");
+  const [messages, setMessages] = useState<string[]>([]);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [period, setPeriod] = useState("1W");
+  const [notice, setNotice] = useState("");
+  const navTo = (item: Section) => { setSection(item); setMobileOpen(false); };
+  const balance = useMemo(() => "$24,680.50", []);
+
+  function submitInstruction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!command.trim()) return;
+    setMessages((m) => [...m, command.trim()]);
+    setCommand("");
+    setNotice("Instruction saved in this session only. AI execution is not connected yet.");
+  }
+
+  return (
+    <main className="app-shell">
+      {mobileOpen && <button className="mobile-scrim" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
+      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+        <div className="brand"><div className="brand-mark"><span>V</span><i/></div><div className="brand-name">void<span>trades</span><small>PERSONAL TRADING INTELLIGENCE</small></div><button className="icon-button sidebar-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={17}/></button></div>
+        <div className="workspace-label">WORKSPACE <span>PERSONAL</span></div>
+        <nav className="main-nav">{nav.map(({label, icon: Icon, tag}) => <button key={label} onClick={() => navTo(label)} className={`nav-item ${section === label ? "active" : ""}`}><Icon size={17}/><span>{label}</span>{tag && <em>{tag}</em>}{section === label && <i/>}</button>)}</nav>
+        <div className="sidebar-bottom"><div className="connection-card"><div className="connection-top"><span className="status-ring"/><b>MT5 CONNECTION</b><span className="offline-pill">OFFLINE</span></div><p>Connect your demo account to begin syncing.</p><button onClick={() => navTo("Portfolio")}>Configure connection <ChevronRight size={14}/></button></div><button className="nav-item settings-link" onClick={() => setNotice("Settings will be added with the account and security milestone.")}><Settings2 size={17}/><span>Settings</span></button><div className="profile"><div className="avatar">V</div><div><b>My workspace</b><small>Personal account</small></div><MoreHorizontal size={18}/></div></div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{section}</b></div></div><div className="topbar-actions"><div className="system-status"><span className="pulse-dot"/> SYSTEM READY <i/> BROKER DISCONNECTED</div><button className="icon-button" aria-label="Search"><Search size={17}/></button><button className="icon-button notification" aria-label="Notifications"><Bell size={17}/><i/></button><div className="top-avatar">V</div></div></header>
+        <div className="page-content">
+          {section === "Overview" ? <>
+            <div className="welcome-row"><div><div className="eyebrow"><span className="pulse-dot"/> YOUR PRIVATE TRADING DESK</div><h1>Good morning<span className="lime">.</span></h1><p>Your AI manager is standing by. Set the direction — it handles the work.</p></div><button className="date-button"><span className="date-dot"/> Tuesday, December 2, 2026 <ChevronDown size={14}/></button></div>
+            <div className="hero-grid">
+              <div className="equity-card panel"><div className="panel-head"><div><span className="eyebrow">TOTAL ACCOUNT EQUITY</span><div className="equity-value">{balance}<span className="currency">USD</span></div></div><div className="sample-tag">PREVIEW DATA</div></div><div className="equity-meta"><span className="positive"><ArrowUpRight size={15}/> +$684.20</span><span className="muted">+2.85% this week</span><span className="meta-sep"/> <span className="muted">Demo illustration</span></div><div className="chart-wrap"><div className="chart-y"><span>25.0k</span><span>24.5k</span><span>24.0k</span><span>23.5k</span></div><div className="chart-main"><div className="chart-grid"><i/><i/><i/><i/></div><svg viewBox="0 0 760 190" preserveAspectRatio="none" className="equity-chart"><defs><linearGradient id="equityFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#b6f36b" stopOpacity=".2"/><stop offset="100%" stopColor="#b6f36b" stopOpacity="0"/></linearGradient></defs><polygon points={`0,190 ${chart.map((v,i)=>`${(i/(chart.length-1))*760},${180-(v-34)*1.48}`).join(" ")} 760,190`} fill="url(#equityFill)"/><polyline points={chart.map((v,i)=>`${(i/(chart.length-1))*760},${180-(v-34)*1.48}`).join(" ")} fill="none" stroke="#b6f36b" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg></div></div><div className="chart-footer"><div>{["1D","1W","1M","3M","1Y","ALL"].map(p=><button key={p} onClick={()=>setPeriod(p)} className={period===p?"selected":""}>{p}</button>)}</div><span>ILLUSTRATIVE PERFORMANCE</span></div></div>
+              <div className="manager-card panel"><div className="manager-top"><div className="ai-orb"><div/><BrainCircuit size={23}/></div><span className="live-label"><i/> STANDING BY</span></div><span className="eyebrow">YOUR AI TRADING MANAGER</span><h2>Markets move.<br/><span>You stay in control.</span></h2><p>Give instructions in plain language. Your AI analyses, plans and manages trades within your rules.</p><div className="mode-label">OPERATING MODE</div><div className="mode-switch"><button onClick={()=>setMode("Approval")} className={mode==="Approval"?"chosen":""}><ShieldCheck size={14}/> Approval</button><button onClick={()=>setMode("Autonomous")} className={mode==="Autonomous"?"chosen":""}><Zap size={14}/> Autonomous</button></div><div className="mode-note">{mode==="Approval"?"Every new order waits for your confirmation.":"Autonomous mode selected — live execution remains disabled until the broker bridge and safeguards are verified."}</div><button className="primary-button" onClick={()=>navTo("AI Manager")}>Open AI command centre <ArrowUpRight size={16}/></button></div>
+            </div>
+            <div className="metric-grid"><div className="metric-card panel"><div className="metric-label">BALANCE <Wallet size={16}/></div><strong>$24,120.50</strong><small>Preview account value</small></div><div className="metric-card panel"><div className="metric-label">OPEN POSITIONS <CandlestickChart size={16}/></div><strong>03</strong><small>Illustrative positions</small></div><div className="metric-card panel"><div className="metric-label">WEEKLY P&amp;L <ArrowUpRight size={16}/></div><strong className="positive">+$684.20</strong><small>Illustrative performance</small></div><div className="metric-card panel"><div className="metric-label">RISK UTILIZATION <Gauge size={16}/></div><strong>1.2<span className="small-unit">%</span></strong><small>Sample risk metric</small></div></div>
+            <div className="lower-grid"><div className="panel positions-panel"><div className="section-heading"><div><span className="eyebrow">LIVE WORKSPACE PREVIEW</span><h3>Open positions <span className="count">03</span></h3></div><button className="text-button" onClick={()=>navTo("Portfolio")}>View portfolio <ArrowUpRight size={14}/></button></div><div className="table-wrap"><table><thead><tr><th>INSTRUMENT</th><th>TYPE / SIZE</th><th>ENTRY</th><th>MARKET</th><th>UNREALIZED P&amp;L</th></tr></thead><tbody>{positions.map(p=><tr key={p.pair}><td><b>{p.pair}</b><small>{p.name}</small></td><td><span className={p.side==="BUY"?"buy-tag":"sell-tag"}>{p.side}</span><small>{p.size}</small></td><td>{p.entry}</td><td>{p.current}</td><td className={p.positive?"positive":"negative"}>{p.pnl}</td></tr>)}</tbody></table></div><div className="table-disclaimer">Sample data for layout preview · Not connected to a broker</div></div>
+              <div className="panel activity-panel"><div className="section-heading"><div><span className="eyebrow">SYSTEM FEED</span><h3>Manager activity</h3></div><button className="icon-button small-icon" aria-label="More activity"><MoreHorizontal size={17}/></button></div><div className="activity-list"><div className="activity-item"><div className="activity-icon green"><Radio size={15}/></div><div><b>Market monitor initialized</b><small>Waiting for MT5 connection</small></div><time>Now</time></div><div className="activity-item"><div className="activity-icon purple"><BrainCircuit size={15}/></div><div><b>Strategy profile pending</b><small>Teach the AI your trading rules</small></div><time>—</time></div><div className="activity-item"><div className="activity-icon amber"><ShieldCheck size={15}/></div><div><b>Risk controls not configured</b><small>Set limits before enabling execution</small></div><time>—</time></div></div><button className="activity-link" onClick={()=>navTo("AI Manager")}>Go to AI manager <ArrowUpRight size={14}/></button></div></div>
+          </> : section === "AI Manager" ? <div className="ai-page"><div className="welcome-row"><div><div className="eyebrow"><span className="pulse-dot"/> YOUR TRADING COPILOT</div><h1>AI command centre<span className="lime">.</span></h1><p>Set objectives and standing instructions. The manager will work within your approved risk policy.</p></div><span className="sample-tag">NOT CONNECTED</span></div><div className="ai-layout"><div className="panel chat-panel"><div className="chat-head"><div className="ai-orb small-orb"><BrainCircuit size={20}/></div><div><b>Void AI</b><small>Strategy intelligence · Offline execution</small></div><span className="offline-pill">NO BROKER</span></div><div className="chat-body"><div className="assistant-message"><div className="message-avatar"><Bot size={16}/></div><div><b>Void AI</b><p>I'm ready to learn your trading approach. Start by telling me your objectives, preferred markets, strategy rules or risk limits.</p><small>System preview · No AI model connected</small></div></div>{messages.map((m,i)=><div className="user-message" key={i}>{m}</div>)}</div><form className="command-form" onSubmit={submitInstruction}><textarea value={command} onChange={e=>setCommand(e.target.value)} placeholder="Give your trading manager an instruction..." rows={2}/><div><span><Command size={13}/> Instructions are saved locally in this preview</span><button type="submit" disabled={!command.trim()}><Send size={15}/> Send instruction</button></div></form>{notice && <div className="inline-notice">{notice}</div>}</div><div className="ai-side"><div className="panel side-panel"><span className="eyebrow">OPERATING PERMISSIONS</span><h3>Execution mode</h3><div className="mode-switch vertical"><button onClick={()=>setMode("Approval")} className={mode==="Approval"?"chosen":""}><ShieldCheck size={14}/> Approval required</button><button onClick={()=>setMode("Autonomous")} className={mode==="Autonomous"?"chosen":""}><Zap size={14}/> Autonomous</button></div><p>Live order execution is locked until MT5 connectivity, strategy validation and risk safeguards are configured.</p></div><div className="panel side-panel"><span className="eyebrow">QUICK INSTRUCTIONS</span>{["Only trade my approved strategy","Avoid high-impact news events","Manage my existing AI positions","Pause new entries for today"].map(t=><button className="quick-prompt" key={t} onClick={()=>setCommand(t)}><Plus size={14}/>{t}</button>)}</div></div></div></div> : <SectionPlaceholder section={section}/>}
+        </div>
+        <footer className="footer"><span>VOIDTRADES <i/> PERSONAL AI TRADING SYSTEM</span><span><CircleHelp size={13}/> Built for disciplined execution</span></footer>
+      </section>
+    </main>
+  );
+}
