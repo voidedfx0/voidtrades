@@ -21,12 +21,11 @@ export default function LoginPage() {
     setError("");
     setMessage("");
     try {
-      if (isSignUp) {
-        await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
-        setMessage("Account created. You can now enter your trading workspace.");
-      } else {
-        await authClient.signIn.email({ email: email.trim(), password });
-      }
+      const result = isSignUp
+        ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password })
+        : await authClient.signIn.email({ email: email.trim(), password });
+      if (result.error) throw new Error(result.error.message || "Authentication failed.");
+      if (isSignUp) setMessage("Account created. Opening your trading workspace...");
       const bootstrap = await fetch("/api/account/bootstrap", { cache: "no-store" });
       if (!bootstrap.ok) throw new Error("Signed in, but account setup could not complete. Please retry.");
       const next = new URLSearchParams(window.location.search).get("next");
