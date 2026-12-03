@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
           .flatMap((step: { content?: Array<{ type?: string; text?: string }> }) => step.content ?? [])
           .filter((part: { type?: string; text?: string }) => part.type === "text" && typeof part.text === "string")
           .map((part: { text?: string }) => part.text)
-          .join("\\n")
+          .join("\n")
       : "";
     const answer = (typeof result?.output_text === "string" ? result.output_text : stepText).trim();
     if (!answer) {
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       answer,
-      model,
+      model: modelUsed,
       generatedAt: new Date().toISOString(),
       marketDataConnected: false,
       executionEnabled: false
