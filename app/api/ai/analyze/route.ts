@@ -99,7 +99,15 @@ export async function POST(request: NextRequest) {
       }, { status: response.status === 429 ? 429 : 502 });
     }
 
-    const answer = typeof result?.output_text === "string" ? result.output_text.trim() : "";
+    const stepText = Array.isArray(result?.steps)
+      ? result.steps
+          .filter((step: { type?: string }) => step.type === "model_output")
+          .flatMap((step: { content?: Array<{ type?: string; text?: string }> }) => step.content ?? [])
+          .filter((part: { type?: string; text?: string }) => part.type === "text" && typeof part.text === "string")
+          .map((part: { text?: string }) => part.text)
+          .join("\\n")
+      : "";
+    const answer = (typeof result?.output_text === "string" ? result.output_text : stepText).trim();
     if (!answer) {
       return NextResponse.json({ error: "Gemini returned an empty analysis. Please try again." }, { status: 502 });
     }
