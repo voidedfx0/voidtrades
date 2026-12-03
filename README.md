@@ -4,9 +4,9 @@ Personal AI trading manager and portfolio command centre.
 
 ## Current milestone
 
-The Next.js 15 web app is deployed through Vercel. Supabase authentication and the core database schema are integrated. The dashboard still marks illustrative account figures and positions as preview data until a real MT5 account is connected.
+The Next.js 15 web app is deployed through Vercel. The backend is migrating to Neon Postgres and Neon Managed Better Auth (`@neon/auth`). Account figures and positions on the dashboard remain illustrative until a real MT5 account is connected.
 
-A separate **read-only MT5 bridge** now lives in `mt5-bridge/`. It is designed to run on a Windows VPS alongside the MetaTrader 5 terminal. It exposes authenticated account, open-position and symbol snapshots only. It does not place, modify or close trades.
+A separate **read-only MT5 bridge** lives in `mt5-bridge/`. It is designed to run on a Windows VPS alongside the MetaTrader 5 terminal. It exposes authenticated account, open-position and symbol snapshots only. It does not place, modify or close trades.
 
 ## Run the web app locally
 
@@ -15,15 +15,16 @@ npm install
 npm run dev
 ```
 
-## Supabase
+## Neon
 
-The application uses Supabase Auth and PostgreSQL. The core schema includes profiles, strategy profiles, trading instructions, risk policies, broker connection metadata, orders, positions, AI decisions and audit events. Row Level Security is enabled on these tables.
+Required server-only environment variables:
+- `DATABASE_URL` — Neon Postgres connection string
+- `NEON_AUTH_BASE_URL` — Neon Managed Better Auth (`@neon/auth`) URL
+- `NEON_AUTH_COOKIE_SECRET` — random secret of at least 32 characters
 
-Required Vercel environment variables:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+The database schema contains profiles, strategy profiles, trading instructions, risk policies, broker connection metadata, trade orders, open positions, AI decisions and audit events. User-owned rows reference `neon_auth.user`; application queries must always scope records to the authenticated user.
 
-Never expose a Supabase service-role key in browser code.
+Never expose database credentials or auth secrets in browser code.
 
 ## MT5 bridge
 
@@ -38,15 +39,17 @@ Do not use a `NEXT_PUBLIC_` prefix for bridge credentials. Do not commit the bri
 ## Architecture
 
 - **Web:** Next.js App Router, TypeScript, Vercel.
-- **Auth and persistence:** Supabase Auth + PostgreSQL with Row Level Security.
+- **Auth and persistence:** Neon Managed Better Auth (`@neon/auth`) + PostgreSQL.
 - **Broker connectivity:** Windows VPS, MetaTrader 5 terminal and secured Python bridge.
 - **AI orchestration:** Python service for strategy interpretation, market analysis and decision workflows.
 - **Safety:** deterministic risk validation, approval workflow, audit trail, emergency stop and explicit live-trading authorization.
 
 ## Next milestones
 
-1. Install and run the MT5 bridge on a Windows VPS with a demo terminal.
-2. Connect the bridge to server-side Next.js routes and display real account/position data.
-3. Import historical trade history and build the strategy profile.
-4. Add market data, multi-timeframe analysis and backtesting.
-5. Add paper trading, then approval-based execution; autonomous execution only after risk validation.
+1. Finish Neon authentication and verify account creation/sign-in.
+2. Run database and profile bootstrap checks against production.
+3. Install and run the MT5 bridge on a Windows VPS with a demo terminal.
+4. Connect the bridge to server-side Next.js routes and display real account/position data.
+5. Import historical trade history and build the strategy profile.
+6. Add market data, multi-timeframe analysis and backtesting.
+7. Add paper trading, then approval-based execution; autonomous execution only after risk validation.
