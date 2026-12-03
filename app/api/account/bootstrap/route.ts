@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 export async function GET() {
   const { data } = await auth.getSession();
-  const user = data?.session?.user;
+  const user = data?.user;
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   await sql`
