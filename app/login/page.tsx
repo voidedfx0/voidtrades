@@ -27,6 +27,8 @@ export default function LoginPage() {
       } else {
         await authClient.signIn.email({ email: email.trim(), password });
       }
+      const bootstrap = await fetch("/api/account/bootstrap", { cache: "no-store" });
+      if (!bootstrap.ok) throw new Error("Signed in, but account setup could not complete. Please retry.");
       const next = new URLSearchParams(window.location.search).get("next");
       router.replace(next && next.startsWith("/") ? next : "/");
       router.refresh();
