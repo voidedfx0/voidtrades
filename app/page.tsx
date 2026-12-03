@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, Bot, BrainCircuit, CandlestickChart,
   ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, Cpu, Gauge, LayoutDashboard,
@@ -21,11 +21,9 @@ const nav = [
 ];
 
 const chart = [34,38,35,43,40,48,45,51,48,56,52,59,55,63,60,67,64,72,69,75,70,79,74,83,80,87,82,91,86,94,90,98,94,103,99,108,102,112,108,117,113,121,116,126,120,130,126,136,131,141,136,146,142,151,146,156,151,161,157,166,161,171,166,176,170,181,175,185,180,190,184,195,190,200];
-const positions = [
-  { pair: "EURUSD", name: "Euro / US Dollar", side: "BUY", size: "0.20 lot", entry: "1.08420", current: "1.08614", pnl: "+$38.80", positive: true },
-  { pair: "XAUUSD", name: "Gold / US Dollar", side: "SELL", size: "0.05 lot", entry: "2,648.20", current: "2,641.70", pnl: "+$32.50", positive: true },
-  { pair: "GBPJPY", name: "British Pound / Yen", side: "BUY", size: "0.10 lot", entry: "191.420", current: "191.185", pnl: "−$15.40", positive: false },
-];
+type BrokerPosition = { ticket: string; symbol: string; type: string; volume: number; openPrice: number; profit: number; stopLoss: number; takeProfit: number };
+type Mt5Account = { broker: string; account_login: string; server_name: string; environment: string; currency: string; balance: string; equity: string; margin: string; free_margin: string; margin_level: string | null; positions: BrokerPosition[]; received_at: string };
+const money = (value: number | string, currency = "USD") => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value) || 0);
 
 function Sparkline({ values, positive = true }: { values: number[]; positive?: boolean }) {
   const min = Math.min(...values), max = Math.max(...values);
