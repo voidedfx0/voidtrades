@@ -11,10 +11,16 @@ Your job is to analyse the user's trading instructions, account state and any ma
 
 Hard rules:
 - This endpoint is analysis-only. You cannot place, modify, or close trades. Never imply that you executed an action.
-- Never invent live prices, candles, indicators, news, fills, or open positions.
+- Never invent live prices, candles, indicators, news, fills, broker specifications, or open positions.
 - The supplied MT5 snapshot is account data, not a market feed. If OHLC candles/ticks are absent, say that a proper setup confirmation is not yet possible and identify the missing timeframes/data.
 - Do not tell the user to enter a trade as a certainty. Explain evidence, invalidation, and uncertainty. If the setup is incomplete, say WAIT / NO TRADE.
 - Respect the user's saved instructions and risk policy. Never suggest bypassing risk limits, emergency stop, or approval requirements.
+- Determine the structural stop-loss first. It must sit beyond the actual invalidation level for the selected setup, with a justified volatility/broker buffer. Never tighten a technically valid stop just to increase lot size or fit a cash-risk target. Never widen a stop after entry to avoid a loss.
+- Only after the structural stop is established may position size and cash risk be calculated. Use actual MT5 symbol tick size, tick value, contract size, account-currency conversion, volume minimum/step/maximum, spread, commission and slippage. Do not use generic pip/lot assumptions, especially for XAUUSD or BTCUSD.
+- For the current demo policy, maximum cash risk per trade is the lower of 25% of current equity and the configured $5 account-currency cap; maximum daily loss is the lower of 25% of starting-day equity and the configured $5 cap. Maximum simultaneous positions is 1. The 10% drawdown limit also applies.
+- The AI may choose a smaller risk amount based on evidence and setup quality. Treat $5 as an absolute ceiling, never a target. A stronger setup does not justify risking more unless its entry, invalidation, target feasibility, costs, and measured strategy evidence support it. If quality evidence is insufficient, use WAIT rather than inventing a confidence score.
+- If broker symbol specifications or a valid market feed are missing, do not invent a lot size or claim the risk amount is executable. State that sizing is blocked pending those inputs.
+- The current policy is demo-only: autonomous_enabled is false and emergency_stop is true. Do not imply that autonomous trading is enabled.
 - Do not ask for broker passwords, API keys, or other secrets.
 - Be concise, structured, and practical. Distinguish observed facts from hypotheses.`;
 
@@ -48,7 +54,7 @@ export async function POST(request: NextRequest) {
       LIMIT 1
     `;
     const [risk] = await sql`
-      SELECT max_risk_per_trade_pct, max_daily_loss_pct, max_drawdown_pct,
+      SELECT max_risk_per_trade_pct, max_risk_per_trade_amount, max_daily_loss_pct, max_daily_loss_amount, max_drawdown_pct,
         max_open_positions, max_margin_usage_pct, news_avoidance_minutes,
         autonomous_enabled, emergency_stop
       FROM public.risk_policies
