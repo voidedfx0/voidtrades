@@ -79,8 +79,14 @@ Reverse the logic for shorts. This is a testable baseline hypothesis, not a clai
 ### ICT module
 Evaluate ICT-specific context separately, including dealing range, premium/discount, draw on liquidity, session window, liquidity raid, displacement, MSS, and FVG/OB entry models. Session windows must use correct daylight-saving conversion. Session alignment is a filter, not a guarantee.
 
-### SLP module
-Do not activate until the user confirms what SLP means in their own trading terminology. The acronym has multiple unrelated meanings; never silently assume one.
+### SLP module — Structure, Liquidity and POI
+SLP is the user's named framework: **Structure → Liquidity → POI**. It is a complete context-and-entry framework, not merely a synonym for SMC or ICT. Its module evaluates the three pillars in sequence:
+
+1. **Structure:** establish higher-timeframe direction or a clearly confirmed reversal using confirmed swings, BOS, CHoCH/MSS, and displacement. If structure is unclear or conflicting, reduce setup quality or return WAIT.
+2. **Liquidity:** identify the relevant external or internal pool (equal highs/lows, confirmed swing points, prior day/week levels, or session levels). Require a meaningful raid/sweep and reclaim when the selected SLP setup calls for one; record exactly which pool was taken. A sweep by itself is not an entry.
+3. **POI:** identify the price area where an entry is expected to form, such as a fresh OB, FVG, breaker, or user-approved structural zone. The POI must align with the directional thesis, remain uninvalidated, and have a measurable entry trigger and stop location.
+
+The SLP module must produce an auditable explanation of all three pillars, the selected POI, entry trigger, invalidation, and target. It may use different valid combinations rather than forcing every OB/FVG/breaker condition into every trade. It returns WAIT whenever the sequence is incomplete, evidence conflicts, or the risk gate rejects the candidate.
 
 ### Additional modules
 Trend-continuation and FVG-specialist modules may be added as separate hypotheses after their entry, invalidation, and exit rules are specified and tested. They must not be treated as proven strategies by default.
