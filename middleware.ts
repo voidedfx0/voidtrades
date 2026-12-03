@@ -1,12 +1,13 @@
 import { type NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/proxy";
+import { auth } from "@/lib/auth/server";
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request);
+  const isPublic = request.nextUrl.pathname.startsWith("/login") ||
+    request.nextUrl.pathname.startsWith("/api/auth");
+  if (isPublic) return;
+  return auth.middleware({ loginUrl: "/login" })(request);
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };
