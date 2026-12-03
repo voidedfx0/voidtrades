@@ -79,7 +79,8 @@ A stop order is not a guaranteed maximum loss: gaps, fast markets, and slippage 
 
 The deterministic risk engine calculates volume only after the entry, stop and account risk budget are known.
 
-- Risk budget cash = current account equity × configured risk fraction.
+- Risk budget cash = the lower of current account equity × configured risk fraction and the configured absolute cash cap. For the current $20 demo-account example, the policy is a maximum of 25% of equity and an absolute $5 per-trade cap. The AI may select less than this ceiling; $5 is never a required risk amount.
+- Demo risk selection is evidence-led, not a fixed promise: smaller valid setups receive smaller budgets; only exceptional, fully evidenced setups may approach the cap. Do not convert a subjective AI confidence label directly into a risk amount.
 - Estimate the loss for one lot/contract from the actual entry-to-stop distance using broker tick size, tick value, contract size, account currency conversion, and expected costs.
 - Volume = risk budget cash / estimated loss per one lot.
 - Round volume DOWN to the broker's permitted volume step.
@@ -150,6 +151,12 @@ Every candidate's risk-reward evaluation must include:
 
 The AI may explain the evaluation but cannot change the risk budget, bypass a failed gate, or issue an order without a complete approved risk decision.
 
-## 12. Current implementation boundary
+## 12. Demo risk policy and structural-stop rule
 
-The current VoidTrades Gemini endpoint is analysis-only and the Headway MT5 EA is read-only. This document defines intended behavior; it does not mean position sizing, cost modelling, order execution, partial exits, or autonomous risk controls are already implemented. Autonomous execution must remain disabled until these components are coded, tested, and demo-validated.
+The AI may select the cash risk for an otherwise valid setup, but it must never select the stop distance to fit that cash amount. First determine the structural invalidation level, including a justified buffer; then calculate volume from the actual broker contract and tick specifications. XAUUSD and BTCUSD must use the exact symbol specifications supplied by the connected MT5 broker. If the correct stop and minimum permitted volume would exceed the cash-risk ceiling, skip the trade. If symbol specifications, live bid/ask, spread, commission, or slippage inputs are missing, return INSUFFICIENT DATA and do not fabricate volume.
+
+The $5 maximum is a ceiling, not a default. The strategy must still qualify independently, and one open position is allowed under the current demo policy. A daily loss cap, drawdown cap, emergency stop, and margin gate apply independently; whichever limit is reached first blocks new entries.
+
+## 13. Current implementation boundary
+
+The current VoidTrades Gemini endpoint is analysis-only and the Headway MT5 EA is read-only. The demo cash-risk caps are stored in Neon and exposed through the account API, and Gemini is instructed to respect structural stops and those caps. This is not yet a broker-connected deterministic position-sizing engine: position sizing, live cost modelling, order execution, partial exits, and autonomous risk controls are not implemented. Autonomous execution must remain disabled until broker symbol specifications and market data are ingested, the deterministic risk gate is coded, and the complete system is tested and demo-validated.
