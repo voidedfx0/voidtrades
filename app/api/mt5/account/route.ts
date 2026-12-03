@@ -20,7 +20,7 @@ export async function GET() {
   `;
 
   const [risk] = await sql`
-    SELECT max_risk_per_trade_pct, max_daily_loss_pct, max_drawdown_pct,
+    SELECT max_risk_per_trade_pct, max_risk_per_trade_amount, max_daily_loss_pct, max_daily_loss_amount, max_drawdown_pct,
       max_open_positions, max_margin_usage_pct, news_avoidance_minutes,
       autonomous_enabled, emergency_stop
     FROM public.risk_policies WHERE user_id = ${user.id}::uuid
