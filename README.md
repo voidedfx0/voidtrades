@@ -4,7 +4,7 @@ Personal AI trading manager and portfolio command centre.
 
 ## Current milestone
 
-The Next.js 15 web app is deployed through Vercel. The backend is migrating to Neon Postgres and Neon Managed Better Auth. Account figures and positions on the dashboard remain illustrative until a real MT5 account is connected.
+The Next.js 15 web app is deployed through Vercel. The backend is migrating to Neon Postgres and Neon Managed Better Auth (`@neon/auth`). Account figures and positions on the dashboard remain illustrative until a real MT5 account is connected.
 
 A separate **read-only MT5 bridge** lives in `mt5-bridge/`. It is designed to run on a Windows VPS alongside the MetaTrader 5 terminal. It exposes authenticated account, open-position and symbol snapshots only. It does not place, modify or close trades.
 
@@ -19,7 +19,7 @@ npm run dev
 
 Required server-only environment variables:
 - `DATABASE_URL` — Neon Postgres connection string
-- `NEON_AUTH_BASE_URL` — Neon Managed Better Auth URL
+- `NEON_AUTH_BASE_URL` — Neon Managed Better Auth (`@neon/auth`) URL
 - `NEON_AUTH_COOKIE_SECRET` — random secret of at least 32 characters
 
 The database schema contains profiles, strategy profiles, trading instructions, risk policies, broker connection metadata, trade orders, open positions, AI decisions and audit events. User-owned rows reference `neon_auth.user`; application queries must always scope records to the authenticated user.
@@ -39,7 +39,7 @@ Do not use a `NEXT_PUBLIC_` prefix for bridge credentials. Do not commit the bri
 ## Architecture
 
 - **Web:** Next.js App Router, TypeScript, Vercel.
-- **Auth and persistence:** Neon Managed Better Auth + PostgreSQL.
+- **Auth and persistence:** Neon Managed Better Auth (`@neon/auth`) + PostgreSQL.
 - **Broker connectivity:** Windows VPS, MetaTrader 5 terminal and secured Python bridge.
 - **AI orchestration:** Python service for strategy interpretation, market analysis and decision workflows.
 - **Safety:** deterministic risk validation, approval workflow, audit trail, emergency stop and explicit live-trading authorization.
