@@ -51,15 +51,51 @@ export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [period, setPeriod] = useState("1W");
   const [notice, setNotice] = useState("");
+  const [account, setAccount] = useState<Mt5Account | null>(null);
+  const [connectionLoading, setConnectionLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState("");
   const navTo = (item: Section) => { setSection(item); setMobileOpen(false); };
-  const balance = account ? money(account.equity, account.currency) : "—";\n  const positions = account?.positions ?? [];\n  const connected = Boolean(account);
+  const balance = account ? money(account.equity, account.currency) : "—";
+  const positions = account?.positions ?? [];
+  const connected = Boolean(account);
 
-  function submitInstruction(e: React.FormEvent) {
+  useEffect(() => {
+    let active = true;
+    const sync = async () => {
+      try {
+        const response = await fetch("/api/mt5/account", { cache: "no-store" });
+        if (response.status === 401) { if (active) window.location.href = "/login"; return; }
+        if (!response.ok) throw new Error("Could not load broker account.");
+        const data = await response.json();
+        if (active) { setAccount(data.account); setConnectionError(""); }
+      } catch (error) {
+        if (active) setConnectionError(error instanceof Error ? error.message : "Connection check failed.");
+      } finally { if (active) setConnectionLoading(false); }
+    };
+    sync();
+    fetch("/api/instructions", { cache: "no-store" })
+      .then(r => { if (r.status === 401) { window.location.href = "/login"; return null; } return r.ok ? r.json() : null; })
+      .then(data => { if (active && data?.instructions) setMessages(data.instructions.map((item: { instruction: string }) => item.instruction).reverse()); })
+      .catch(() => {});
+    const timer = window.setInterval(sync, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+
+  async function submitInstruction(e: React.FormEvent) {
     e.preventDefault();
     if (!command.trim()) return;
-    setMessages((m) => [...m, command.trim()]);
-    setCommand("");
-    setNotice("Instruction saved in this session only. AI execution is not connected yet.");
+    setNotice("Saving instruction...");
+    try {
+      const response = await fetch("/api/instructions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instruction: command.trim(), instruction_type: "standing" })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save instruction.");
+      setMessages((m) => [...m, data.instruction.instruction]);
+      setCommand("");
+      setNotice("Saved securely to your VoidTrades account. AI analysis and trade execution are not connected yet.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save instruction."); }
   }
 
   return (
@@ -73,12 +109,12 @@ export default function Home() {
       </aside>
 
       <section className="main-area">
-        <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{section}</b></div></div><div className="topbar-actions"><div className="system-status"><span className="pulse-dot"/> SYSTEM READY <i/> BROKER DISCONNECTED</div><button className="icon-button" aria-label="Search"><Search size={17}/></button><button className="icon-button notification" aria-label="Notifications"><Bell size={17}/><i/></button><div className="top-avatar">V</div></div></header>
+        <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{section}</b></div></div><div className="topbar-actions"><div className="system-status"><span className="pulse-dot"/> SYSTEM READY <i/> {connected ? "BROKER CONNECTED" : "BROKER DISCONNECTED"}</div><button className="icon-button" aria-label="Search"><Search size={17}/></button><button className="icon-button notification" aria-label="Notifications"><Bell size={17}/><i/></button><div className="top-avatar">V</div></div></header>
         <div className="page-content">
           {section === "Overview" ? <>
             <div className="welcome-row"><div><div className="eyebrow"><span className="pulse-dot"/> YOUR PRIVATE TRADING DESK</div><h1>Good morning<span className="lime">.</span></h1><p>Your AI manager is standing by. Set the direction — it handles the work.</p></div><button className="date-button"><span className="date-dot"/> Wednesday, December 2, 2026 <ChevronDown size={14}/></button></div>
             <div className="hero-grid">
-              <div className="equity-card panel"><div className="panel-head"><div><span className="eyebrow">TOTAL ACCOUNT EQUITY · {account?.broker ?? "MT5 NOT CONNECTED"}</span><div className="equity-value">{balance}<span className="currency">USD</span></div></div><div className="sample-tag">PREVIEW DATA</div></div><div className="equity-meta"><span className="muted">Balance {account ? money(account.balance, account.currency) : "—"}</span><span className="meta-sep"/> <span className="muted">{account?.environment ?? "No broker data"}</span></div><div className="chart-wrap"><div className="chart-y"><span>25.0k</span><span>24.5k</span><span>24.0k</span><span>23.5k</span></div><div className="chart-main"><div className="chart-grid"><i/><i/><i/><i/></div><svg viewBox="0 0 760 190" preserveAspectRatio="none" className="equity-chart"><defs><linearGradient id="equityFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#b6f36b" stopOpacity=".2"/><stop offset="100%" stopColor="#b6f36b" stopOpacity="0"/></linearGradient></defs><polygon points={`0,190 ${chart.map((v,i)=>`${(i/(chart.length-1))*760},${180-(v-34)*1.48}`).join(" ")} 760,190`} fill="url(#equityFill)"/><polyline points={chart.map((v,i)=>`${(i/(chart.length-1))*760},${180-(v-34)*1.48}`).join(" ")} fill="none" stroke="#b6f36b" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg></div></div><div className="chart-footer"><div>{["1D","1W","1M","3M","1Y","ALL"].map(p=><button key={p} onClick={()=>setPeriod(p)} className={period===p?"selected":""}>{p}</button>)}</div><span>ILLUSTRATIVE PERFORMANCE</span></div></div>
+              <div className="equity-card panel"><div className="panel-head"><div><span className="eyebrow">TOTAL ACCOUNT EQUITY · {account?.broker ?? "MT5 NOT CONNECTED"}</span><div className="equity-value">{balance}<span className="currency">USD</span></div></div><div className="sample-tag">{connected ? "LIVE DEMO DATA" : "AWAITING MT5"}</div></div><div className="equity-meta"><span className="muted">Balance {account ? money(account.balance, account.currency) : "—"}</span><span className="meta-sep"/> <span className="muted">{account?.environment ?? "No broker data"}</span></div><div className="chart-wrap"><div className="chart-y"><span>25.0k</span><span>24.5k</span><span>24.0k</span><span>23.5k</span></div><div className="chart-main"><div className="chart-grid"><i/><i/><i/><i/></div><svg viewBox="0 0 760 190" preserveAspectRatio="none" className="equity-chart"><defs><linearGradient id="equityFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#b6f36b" stopOpacity=".2"/><stop offset="100%" stopColor="#b6f36b" stopOpacity="0"/></linearGradient></defs><polygon points={`0,190 ${chart.map((v,i)=>`${(i/(chart.length-1))*760},${180-(v-34)*1.48}`).join(" ")} 760,190`} fill="url(#equityFill)"/><polyline points={chart.map((v,i)=>`${(i/(chart.length-1))*760},${180-(v-34)*1.48}`).join(" ")} fill="none" stroke="#b6f36b" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg></div></div><div className="chart-footer"><div>{["1D","1W","1M","3M","1Y","ALL"].map(p=><button key={p} onClick={()=>setPeriod(p)} className={period===p?"selected":""}>{p}</button>)}</div><span>ILLUSTRATIVE PERFORMANCE</span></div></div>
               <div className="manager-card panel"><div className="manager-top"><div className="ai-orb"><div/><BrainCircuit size={23}/></div><span className="live-label"><i/> STANDING BY</span></div><span className="eyebrow">YOUR AI TRADING MANAGER</span><h2>Markets move.<br/><span>You stay in control.</span></h2><p>Give instructions in plain language. Your AI analyses, plans and manages trades within your rules.</p><div className="mode-label">OPERATING MODE</div><div className="mode-switch"><button onClick={()=>setMode("Approval")} className={mode==="Approval"?"chosen":""}><ShieldCheck size={14}/> Approval</button><button onClick={()=>setMode("Autonomous")} className={mode==="Autonomous"?"chosen":""}><Zap size={14}/> Autonomous</button></div><div className="mode-note">{mode==="Approval"?"Every new order waits for your confirmation.":"Autonomous mode selected — live execution remains disabled until the broker bridge and safeguards are verified."}</div><button className="primary-button" onClick={()=>navTo("AI Manager")}>Open AI command centre <ArrowUpRight size={16}/></button></div>
             </div>
             <div className="metric-grid"><div className="metric-card panel"><div className="metric-label">BALANCE <Wallet size={16}/></div><strong>{account ? money(account.balance, account.currency) : "—"}</strong><small>{account ? "Headway demo account" : "Waiting for MT5"}</small></div><div className="metric-card panel"><div className="metric-label">OPEN POSITIONS <CandlestickChart size={16}/></div><strong>{String(positions.length).padStart(2,"0")}</strong><small>{connected ? "Actual MT5 positions" : "No broker data"}</small></div><div className="metric-card panel"><div className="metric-label">FLOATING P&amp;L <ArrowUpRight size={16}/></div><strong className={positions.reduce((sum,p)=>sum+p.profit,0)>=0?"positive":"negative"}>{account ? money(positions.reduce((sum,p)=>sum+p.profit,0),account.currency) : "—"}</strong><small>Open positions only</small></div><div className="metric-card panel"><div className="metric-label">FREE MARGIN <Gauge size={16}/></div><strong>{account ? money(account.free_margin,account.currency) : "—"}</strong><small>{account?.margin_level ? `Margin level ${Number(account.margin_level).toFixed(1)}%` : "From MT5 account"}</small></div></div>
