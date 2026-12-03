@@ -3,10 +3,11 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BrainCircuit, LoaderCircle, ShieldCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { authClient } from "@/lib/auth/client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
@@ -19,32 +20,16 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     setMessage("");
-
     try {
-      const supabase = createClient();
       if (isSignUp) {
-        const { data, error: authError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-        });
-        if (authError) throw authError;
-        if (!data.session) {
-          setMessage("Account created. Check your email to confirm your address, then sign in.");
-        } else {
-          router.replace("/");
-          router.refresh();
-        }
+        await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
+        setMessage("Account created. You can now enter your trading workspace.");
       } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (authError) throw authError;
-        const next = new URLSearchParams(window.location.search).get("next");
-        router.replace(next && next.startsWith("/") ? next : "/");
-        router.refresh();
+        await authClient.signIn.email({ email: email.trim(), password });
       }
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(next && next.startsWith("/") ? next : "/");
+      router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Authentication failed. Please try again.");
     } finally {
@@ -65,6 +50,7 @@ export default function LoginPage() {
         <h1>{isSignUp ? "Create your account." : "Welcome back."}</h1>
         <p className="login-copy">Your AI trading manager, strategy library and risk controls in one secure workspace.</p>
         <form className="login-form" onSubmit={handleSubmit}>
+          {isSignUp && <><label htmlFor="name">Your name</label><input id="name" type="text" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" /></>}
           <label htmlFor="email">Email address</label>
           <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
           <label htmlFor="password">Password</label>
@@ -78,7 +64,7 @@ export default function LoginPage() {
         <button className="login-toggle" onClick={() => { setIsSignUp((value) => !value); setError(""); setMessage(""); }}>
           {isSignUp ? "Already have an account? Sign in" : "New to VoidTrades? Create an account"}
         </button>
-        <div className="login-security"><ShieldCheck size={14} /> Protected by Supabase authentication</div>
+        <div className="login-security"><ShieldCheck size={14} /> Protected by Neon Managed Auth</div>
       </section>
     </main>
   );
