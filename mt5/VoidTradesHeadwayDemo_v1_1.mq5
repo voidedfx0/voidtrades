@@ -194,7 +194,7 @@ void SendSnapshot() {
       Num(AccountInfoDouble(ACCOUNT_EQUITY), 2),
       Num(AccountInfoDouble(ACCOUNT_MARGIN), 2),
       Num(AccountInfoDouble(ACCOUNT_MARGIN_FREE), 2),
-      Num(AccountInfoDouble(ACCOUNT_MARGIN_LEVEL), 2), BuildPositions(), BuildClosedDeals(), marketData
+      Num(AccountInfoDouble(ACCOUNT_MARGIN_LEVEL), 2), BuildPositions(), BuildClosedDeals(), (long)BrokerDayStart(), marketData
    );
 
    char data[], result[];
