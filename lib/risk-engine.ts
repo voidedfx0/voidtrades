@@ -45,6 +45,7 @@ export function evaluateTradeRisk(input: {
   policy: RiskPolicy;
   openPositions: number;
   dailyLossVerified: boolean;
+  dailyNetPnl: number | null;
   marketAgeSeconds: number;
 }) {
   const reasons: string[] = [];
@@ -60,7 +61,7 @@ export function evaluateTradeRisk(input: {
     reasons.push("Broker tick or volume specifications are incomplete.");
   }
   if (input.openPositions >= policy.maxOpenPositions) reasons.push("Maximum open-position limit has been reached.");
-  if (!input.dailyLossVerified) reasons.push("Daily realized loss cannot yet be verified from the connected MT5 data.");
+  if (!input.dailyLossVerified || input.dailyNetPnl === null || !Number.isFinite(input.dailyNetPnl)) reasons.push("Daily realized loss cannot yet be verified from fresh MT5 deal history.");
   if (policy.emergencyStop) reasons.push("Emergency stop is active.");
   if (!policy.autonomousEnabled) reasons.push("Autonomous trading is disabled; this is a sizing check only.");
 
@@ -68,6 +69,8 @@ export function evaluateTradeRisk(input: {
   const cashTradeCap = Math.min(pctTradeCap, policy.maxRiskAmount);
   const pctDailyCap = equity * policy.maxDailyLossPct / 100;
   const cashDailyCap = Math.min(pctDailyCap, policy.maxDailyLossAmount);
+
+  if (input.dailyLossVerified && input.dailyNetPnl !== null && Number.isFinite(input.dailyNetPnl) && input.dailyNetPnl < 0 && Math.abs(input.dailyNetPnl) >= cashDailyCap) reasons.push("The configured daily loss limit has already been reached.");
 
   let suggestedVolume: number | null = null;
   let estimatedRisk: number | null = null;
@@ -83,6 +86,11 @@ export function evaluateTradeRisk(input: {
         reasons.push("Minimum broker volume would exceed the permitted cash risk; skip this trade.");
       } else {
         estimatedRisk = riskPerLot * suggestedVolume;
+        if (input.dailyNetPnl !== null && input.dailyNetPnl < 0 && Math.abs(input.dailyNetPnl) + estimatedRisk > cashDailyCap) {
+          suggestedVolume = null;
+          estimatedRisk = null;
+          reasons.push("This trade could exceed the remaining daily loss allowance; skip it.");
+        }
       }
     }
   }
@@ -110,6 +118,7 @@ export function evaluateTradeRisk(input: {
     openPositions: input.openPositions,
     maxOpenPositions: policy.maxOpenPositions,
     reasons,
-    note: "Sizing estimate only. Commission, slippage and verified daily P&L are not yet included. No order was sent."
+    dailyNetPnl: input.dailyNetPnl,
+    note: "Sizing estimate only. Commission and slippage are not included. No order was sent."
   };
 }
