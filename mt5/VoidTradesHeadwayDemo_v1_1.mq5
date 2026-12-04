@@ -1,7 +1,7 @@
-// VoidTrades Headway Demo Connector — MARKET DATA + ACCOUNT SNAPSHOTS ONLY
+// VoidTrades Headway Demo Connector — MARKET DATA + ACCOUNT + CLOSED DEAL HISTORY ONLY
 // Demo-only. This version DOES NOT place, modify, or close trades.
 #property strict
-#property version   "1.10"
+#property version   "1.20"
 #property description "Demo-only Headway account and market-data connector for VoidTrades"
 
 input string IngestURL = "https://voidtrades.vercel.app/api/mt5/ingest";
@@ -42,6 +42,43 @@ string BuildPositions() {
          Num(PositionGetDouble(POSITION_SL), 8),
          Num(PositionGetDouble(POSITION_TP), 8)
       );
+   }
+   return out + "]";
+}
+
+string BuildClosedDeals() {
+   MqlDateTime nowParts;
+   TimeToStruct(TimeCurrent(), nowParts);
+   nowParts.hour = 0; nowParts.min = 0; nowParts.sec = 0;
+   datetime dayStart = StructToTime(nowParts);
+   if(!HistorySelect(dayStart, TimeCurrent())) return "[]";
+   string out = "[";
+   bool first = true;
+   int total = HistoryDealsTotal();
+   int emitted = 0;
+   for(int i = total - 1; i >= 0 && emitted < 500; i--) {
+      ulong ticket = HistoryDealGetTicket(i);
+      if(ticket == 0) continue;
+      long entry = HistoryDealGetInteger(ticket, DEAL_ENTRY);
+      if(entry != DEAL_ENTRY_OUT && entry != DEAL_ENTRY_OUT_BY && entry != DEAL_ENTRY_INOUT) continue;
+      long type = HistoryDealGetInteger(ticket, DEAL_TYPE);
+      if(type != DEAL_TYPE_BUY && type != DEAL_TYPE_SELL) continue;
+      datetime dealTime = (datetime)HistoryDealGetInteger(ticket, DEAL_TIME);
+      string symbol = HistoryDealGetString(ticket, DEAL_SYMBOL);
+      if(!first) out += ",";
+      first = false;
+      out += StringFormat(
+         "{\"ticket\":\"%I64u\",\"positionId\":\"%I64u\",\"symbol\":\"%s\",\"type\":\"CLOSE\",\"volume\":%s,\"price\":%s,\"profit\":%s,\"commission\":%s,\"swap\":%s,\"fee\":%s,\"time\":%I64d}",
+         ticket, (ulong)HistoryDealGetInteger(ticket, DEAL_POSITION_ID), JsonEscape(symbol),
+         Num(HistoryDealGetDouble(ticket, DEAL_VOLUME), 4),
+         Num(HistoryDealGetDouble(ticket, DEAL_PRICE), 10),
+         Num(HistoryDealGetDouble(ticket, DEAL_PROFIT), 2),
+         Num(HistoryDealGetDouble(ticket, DEAL_COMMISSION), 2),
+         Num(HistoryDealGetDouble(ticket, DEAL_SWAP), 2),
+         Num(HistoryDealGetDouble(ticket, DEAL_FEE), 2),
+         (long)dealTime
+      );
+      emitted++;
    }
    return out + "]";
 }
@@ -150,7 +187,7 @@ void SendSnapshot() {
       Num(AccountInfoDouble(ACCOUNT_EQUITY), 2),
       Num(AccountInfoDouble(ACCOUNT_MARGIN), 2),
       Num(AccountInfoDouble(ACCOUNT_MARGIN_FREE), 2),
-      Num(AccountInfoDouble(ACCOUNT_MARGIN_LEVEL), 2), BuildPositions(), marketData
+      Num(AccountInfoDouble(ACCOUNT_MARGIN_LEVEL), 2), BuildPositions(), BuildClosedDeals(), marketData
    );
 
    char data[], result[];
