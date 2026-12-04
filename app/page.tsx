@@ -87,17 +87,30 @@ export default function Home() {
     setAnalysisLoading(true);
     setNotice("Sending the latest MT5 market data to Gemini...");
     try {
-      const response = await fetch("/api/ai/analyze", {
+      const response = await fetch("/api/ai/propose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "Analyse the latest available XAUUSD and BTCUSD market data across M5, M15, H1 and H4. Evaluate SLP, SMC and ICT as distinct approaches. For each symbol, return BUY, SELL or WAIT, explain the strongest valid setup or why there is none, identify structural invalidation, and state whether position sizing is possible from the supplied broker specifications. Do not invent prices or recommend execution." })
+        body: JSON.stringify({ message: "Analyse XAUUSD and BTCUSD across M5, M15, H1 and H4. Return the single best qualified opportunity or WAIT. Use the strongest complete SLP, SMC or ICT setup only. No forced trades." })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Gemini analysis failed.");
-      setAiReplies((items) => [...items, data.answer]);
-      setNotice(data.marketDataConnected
-        ? "Analysis complete using fresh MT5 market data. No trades were placed."
-        : "Analysis returned, but the market feed was not confirmed fresh. Check its status before relying on the result.");
+      if (!response.ok) throw new Error(data.error || "Gemini proposal failed.");
+      const p = data.proposal;
+      setAiReplies((items) => [...items, [
+        `Decision: ${p.action}`,
+        p.symbol ? `Market: ${p.symbol}` : "",
+        p.strategy ? `Framework: ${p.strategy}` : "",
+        p.entry ? `Entry: ${p.entry}` : "",
+        p.stopLoss ? `Structural stop: ${p.stopLoss}` : "",
+        p.takeProfit ? `Target: ${p.takeProfit}` : "",
+        p.rationale,
+        ...(p.evidence || []).map((item: string) => `• ${item}`),
+        `Risk gate: ${data.riskCheck.status}`,
+        ...(data.riskCheck.reasons || []).map((item: string) => `• ${item}`),
+        `Decision ID: ${p.decisionId}`
+      ].filter(Boolean).join("\\n")]);
+      setNotice(data.riskCheck.status === "RISK_CHECK_PASSED"
+        ? "Proposal saved and passed the risk gate. Demo execution remains disabled."
+        : "Decision saved. Risk gate blocked execution or AI selected WAIT. No trades were placed.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not run AI analysis.");
     } finally {
