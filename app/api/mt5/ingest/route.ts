@@ -91,6 +91,10 @@ export async function POST(request: NextRequest) {
   `;
 
   if (deals) {
+    const brokerDayStart = finite(body.brokerDayStart);
+    if (brokerDayStart === null) return NextResponse.json({ ok: false, error: "Missing broker day boundary for closed-deal verification." }, { status: 400 });
+    const dayStartDate = new Date(brokerDayStart * 1000);
+    if (!Number.isFinite(dayStartDate.getTime())) return NextResponse.json({ ok: false, error: "Invalid broker day boundary." }, { status: 400 });
     for (const deal of deals) {
       const closedAt = new Date(deal.closedAt * 1000);
       if (!Number.isFinite(closedAt.getTime())) continue;
@@ -107,6 +111,15 @@ export async function POST(request: NextRequest) {
           swap = EXCLUDED.swap, fee = EXCLUDED.fee, received_at = now()
       `;
     }
+  }
+
+  if (deals) {
+    await sql`
+      INSERT INTO public.mt5_deal_sync (user_id, synced_at, broker_day_start)
+      VALUES (${ownerId}::uuid, now(), ${new Date(finite(body.brokerDayStart)! * 1000).toISOString()}::timestamptz)
+      ON CONFLICT (user_id) DO UPDATE SET
+        synced_at = now(), broker_day_start = EXCLUDED.broker_day_start
+    `;
   }
 
   if (marketData.length > 0) {
