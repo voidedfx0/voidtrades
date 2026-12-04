@@ -36,6 +36,16 @@ export async function POST(request: NextRequest) {
     stopLoss: Number(p.stopLoss) || 0, takeProfit: Number(p.takeProfit) || 0
   })) : null;
 
+  const deals = Array.isArray(body.closedDeals) ? body.closedDeals.slice(0, 500).map((d: any) => ({
+    ticket: String(d.ticket ?? "").replace(/[^0-9]/g, "").slice(0, 32),
+    positionId: String(d.positionId ?? "").replace(/[^0-9]/g, "").slice(0, 32),
+    symbol: text(d.symbol, 32), type: text(d.type, 16).toUpperCase(),
+    volume: finite(d.volume), price: finite(d.price), profit: finite(d.profit),
+    commission: finite(d.commission), swap: finite(d.swap), fee: finite(d.fee),
+    closedAt: finite(d.time)
+  })).filter((d: any) => d.ticket && d.symbol && d.closedAt !== null &&
+    [d.volume,d.price,d.profit,d.commission,d.swap,d.fee].every((v: any) => v !== null)) : null;
+
   const timeframes = ["M5", "M15", "H1", "H4"] as const;
   const marketData = Array.isArray(body.marketData) ? body.marketData.slice(0, 8).map((m: any) => {
     const rates: Record<string, any[]> = {};
@@ -79,6 +89,25 @@ export async function POST(request: NextRequest) {
       free_margin = EXCLUDED.free_margin, margin_level = EXCLUDED.margin_level,
       positions = EXCLUDED.positions, received_at = now()
   `;
+
+  if (deals) {
+    for (const deal of deals) {
+      const closedAt = new Date(deal.closedAt * 1000);
+      if (!Number.isFinite(closedAt.getTime())) continue;
+      await sql`
+        INSERT INTO public.mt5_closed_deals
+          (user_id, deal_ticket, position_id, symbol, deal_type, volume, price,
+           profit, commission, swap, fee, closed_at, received_at)
+        VALUES
+          (${ownerId}::uuid, ${deal.ticket}, ${deal.positionId || null}, ${deal.symbol}, ${deal.type},
+           ${deal.volume}, ${deal.price}, ${deal.profit}, ${deal.commission}, ${deal.swap},
+           ${deal.fee}, ${closedAt.toISOString()}::timestamptz, now())
+        ON CONFLICT (user_id, deal_ticket) DO UPDATE SET
+          profit = EXCLUDED.profit, commission = EXCLUDED.commission,
+          swap = EXCLUDED.swap, fee = EXCLUDED.fee, received_at = now()
+      `;
+    }
+  }
 
   if (marketData.length > 0) {
     await sql`
