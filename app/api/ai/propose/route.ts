@@ -156,11 +156,46 @@ export async function POST(request: NextRequest) {
       ) RETURNING id, created_at
     `;
 
+    let execution: any = { queued: false, reason: "No executable proposal or autonomous gates are not enabled." };
+    if (proposal.action !== "WAIT" && riskCheck.status === "RISK_CHECK_PASSED" &&
+        Boolean(policy.autonomous_enabled) && !Boolean(policy.emergency_stop) &&
+        dailyLossVerified && riskCheck.suggestedVolume && Number(riskCheck.suggestedVolume) > 0) {
+      const idempotencyKey = String(saved.id);
+      const side = String(proposal.action).toLowerCase();
+      const volume = Number(riskCheck.suggestedVolume);
+      const payload = {
+        symbol: String(proposal.symbol).toUpperCase(), side: proposal.action,
+        volume, stopLoss: proposal.stopLoss, takeProfit: proposal.takeProfit,
+        decisionId: saved.id, strategy: proposal.strategy
+      };
+      const [order] = await sql`
+        INSERT INTO public.trade_orders
+          (user_id, symbol, side, order_type, volume, entry_price, stop_loss, take_profit,
+           status, execution_mode, idempotency_key, rationale, metadata)
+        VALUES
+          (${user.id}::uuid, ${payload.symbol}, ${side}, 'market', ${volume},
+           ${proposal.entry}, ${proposal.stopLoss}, ${proposal.takeProfit},
+           'queued', 'autonomous', ${idempotencyKey}, ${proposal.rationale},
+           ${JSON.stringify({ decisionId: saved.id, strategy: proposal.strategy, riskCheck })}::jsonb)
+        ON CONFLICT (user_id, idempotency_key) DO UPDATE SET updated_at = now()
+        RETURNING id
+      `;
+      await sql`
+        INSERT INTO public.mt5_commands
+          (user_id, order_id, command_type, payload, status, idempotency_key)
+        VALUES
+          (${user.id}::uuid, ${order.id}::uuid, 'OPEN', ${JSON.stringify(payload)}::jsonb,
+           'queued', ${idempotencyKey})
+        ON CONFLICT (user_id, idempotency_key) DO NOTHING
+      `;
+      execution = { queued: true, orderId: order.id, note: "Order queued for the authenticated demo terminal; broker confirmation is still required." };
+    }
+
     return NextResponse.json({
       proposal: { ...proposal, decisionId: saved.id, createdAt: saved.created_at },
-      riskCheck,
-      executionEnabled: false,
-      note: "Proposal saved and checked against the deterministic risk engine. This endpoint never sends an MT5 order."
+      riskCheck, execution,
+      executionEnabled: Boolean(execution.queued),
+      note: "AI proposals are never sent directly to a broker. The command queue only opens when fresh data, verified daily P&L, demo mode, risk checks, autonomous permission and emergency-stop checks all pass."
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("VoidTrades AI proposal failed:", error);
