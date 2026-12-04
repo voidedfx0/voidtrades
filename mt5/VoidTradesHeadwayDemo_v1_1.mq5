@@ -187,7 +187,7 @@ void SendSnapshot() {
 
    string marketData = BuildMarketData();
    string payload = StringFormat(
-      "{\"broker\":\"%s\",\"server\":\"%s\",\"accountLogin\":\"%I64d\",\"environment\":\"demo\",\"currency\":\"%s\",\"leverage\":%d,\"balance\":%s,\"equity\":%s,\"margin\":%s,\"freeMargin\":%s,\"marginLevel\":%s,\"positions\":%s,\"marketData\":%s}",
+      "{\"broker\":\"%s\",\"server\":\"%s\",\"accountLogin\":\"%I64d\",\"environment\":\"demo\",\"currency\":\"%s\",\"leverage\":%d,\"balance\":%s,\"equity\":%s,\"margin\":%s,\"freeMargin\":%s,\"marginLevel\":%s,\"positions\":%s,\"closedDeals\":%s,\"brokerDayStart\":%I64d,\"marketData\":%s}",
       JsonEscape(company), JsonEscape(server), AccountInfoInteger(ACCOUNT_LOGIN),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)), (int)AccountInfoInteger(ACCOUNT_LEVERAGE),
       Num(AccountInfoDouble(ACCOUNT_BALANCE), 2),
