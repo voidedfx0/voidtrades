@@ -47,6 +47,16 @@ export async function POST(request: NextRequest) {
         max_open_positions, autonomous_enabled, emergency_stop
       FROM public.risk_policies WHERE user_id = ${user.id}::uuid LIMIT 1
     `;
+    const [dealSync] = await sql`
+      SELECT synced_at, broker_day_start
+      FROM public.mt5_deal_sync WHERE user_id = ${user.id}::uuid LIMIT 1
+    `;
+    const [dailyPnlRow] = dealSync?.broker_day_start ? await sql`
+      SELECT COALESCE(SUM(profit + commission + swap + fee), 0)::text AS net_pnl
+      FROM public.mt5_closed_deals
+      WHERE user_id = ${user.id}::uuid AND closed_at >= ${dealSync.broker_day_start}
+    ` : [null];
+
     const [positionRow] = await sql`
       SELECT COUNT(*)::int AS count FROM public.open_positions
       WHERE user_id = ${user.id}::uuid AND status = 'open'
@@ -77,6 +87,10 @@ export async function POST(request: NextRequest) {
       spreadPoints: Number.isFinite(Number(found.spreadPoints)) ? Number(found.spreadPoints) : undefined
     };
 
+    const dealSyncAgeMs = dealSync?.synced_at ? Date.now() - new Date(dealSync.synced_at).getTime() : Number.POSITIVE_INFINITY;
+    const dailyLossVerified = Number.isFinite(dealSyncAgeMs) && dealSyncAgeMs >= 0 && dealSyncAgeMs <= 90000 && !!dailyPnlRow;
+    const dailyNetPnl = dailyLossVerified ? Number(dailyPnlRow.net_pnl) : null;
+
     const brokerPositions = Array.isArray(account.positions) ? account.positions : [];
     const openPositions = Math.max(brokerPositions.length, Number(positionRow?.count || 0));
     const result = evaluateTradeRisk({
@@ -98,7 +112,8 @@ export async function POST(request: NextRequest) {
         emergencyStop: Boolean(policy.emergency_stop)
       },
       openPositions,
-      dailyLossVerified: false,
+      dailyLossVerified,
+      dailyNetPnl,
       marketAgeSeconds
     });
 
@@ -106,6 +121,7 @@ export async function POST(request: NextRequest) {
       ...result,
       marketDataReceivedAt: market?.received_at ?? null,
       marketAgeSeconds: Number.isFinite(marketAgeSeconds) ? Math.max(0, Math.round(marketAgeSeconds)) : null,
+      dailyDealSyncAgeSeconds: Number.isFinite(dealSyncAgeMs) ? Math.max(0, Math.round(dealSyncAgeMs / 1000)) : null,
       generatedAt: new Date().toISOString()
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
