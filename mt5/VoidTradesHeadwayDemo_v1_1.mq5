@@ -157,6 +157,13 @@ string BuildMarketData() {
    return out + "]";
 }
 
+datetime BrokerDayStart() {
+   MqlDateTime parts;
+   TimeToStruct(TimeCurrent(), parts);
+   parts.hour = 0; parts.min = 0; parts.sec = 0;
+   return StructToTime(parts);
+}
+
 void SendSnapshot() {
    if(IngestToken == "" || IngestToken == "PASTE_TOKEN_HERE") {
       Print("VoidTrades: set IngestToken in EA inputs first.");
